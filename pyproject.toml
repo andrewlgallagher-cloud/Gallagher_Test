@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "sales-assistant"
+version = "0.1.0"
+description = "AI-powered sales assistant integrating Apollo.io, Gong, Granola, and more"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.40.0",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.0",
+    "rich>=13.0.0",
+    "typer>=0.12.0",
+    "pydantic>=2.0.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "aiofiles>=24.0.0",
+    "jinja2>=3.1.0",
+]
+
+[project.scripts]
+sales-assistant = "sales_assistant.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
