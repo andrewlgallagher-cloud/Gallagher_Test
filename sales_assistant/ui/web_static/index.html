@@ -166,13 +166,32 @@
       padding: 12px 16px;
     }
 
-    /* Tool usage line */
+    /* Tool usage — subtle inline indicator */
     .tool-line {
-      color: var(--tool-color);
-      font-style: italic;
-      font-size: 13px;
-      opacity: 0.85;
+      display: none;
     }
+
+    .tool-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-style: italic;
+      margin: 4px 0;
+    }
+
+    .tool-spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* Blinking cursor while streaming */
     .cursor::after {
@@ -379,14 +398,16 @@
   }
 
   function formatBody(el, raw) {
-    // Simple: escape HTML but keep tool lines styled
+    // Filter out tool-usage lines, show clean text only
     const lines = raw.split("\n").map(line => {
-      if (line.startsWith("⚙️")) {
-        return `<span class="tool-line">${escapeHtml(line)}</span>`;
-      }
+      if (line.trim().startsWith("⚙️")) return "";
       return escapeHtml(line);
+    }).filter((line, i, arr) => {
+      // Remove consecutive blank lines left by filtered tool lines
+      if (line === "" && i > 0 && arr[i-1] === "") return false;
+      return true;
     });
-    return lines.join("\n");
+    return lines.join("\n").trim();
   }
 
   function scrollToBottom() {
@@ -424,8 +445,15 @@
           const payload = JSON.parse(line.slice(6));
           if (payload.type === "text") {
             buffer += payload.content;
-            bodyEl.className = "msg-body cursor";
-            bodyEl.innerHTML = formatBody(bodyEl, buffer);
+            const indicator = bodyEl.querySelector(".tool-indicator");
+            if (indicator) indicator.remove();
+            const formatted = formatBody(bodyEl, buffer);
+            if (formatted) {
+              bodyEl.className = "msg-body cursor";
+              bodyEl.innerHTML = formatted;
+            } else if (!bodyEl.querySelector(".tool-indicator")) {
+              bodyEl.innerHTML = '<span class="tool-indicator"><span class="tool-spinner"></span> Searching...</span>';
+            }
             scrollToBottom();
           } else if (payload.type === "done") {
             bodyEl.className = "msg-body";
@@ -473,8 +501,15 @@
           const payload = JSON.parse(line.slice(6));
           if (payload.type === "text") {
             buffer += payload.content;
-            bodyEl.className = "msg-body cursor";
-            bodyEl.innerHTML = formatBody(bodyEl, buffer);
+            const indicator = bodyEl.querySelector(".tool-indicator");
+            if (indicator) indicator.remove();
+            const formatted = formatBody(bodyEl, buffer);
+            if (formatted) {
+              bodyEl.className = "msg-body cursor";
+              bodyEl.innerHTML = formatted;
+            } else if (!bodyEl.querySelector(".tool-indicator")) {
+              bodyEl.innerHTML = '<span class="tool-indicator"><span class="tool-spinner"></span> Searching...</span>';
+            }
             scrollToBottom();
           } else if (payload.type === "done") {
             bodyEl.className = "msg-body";
