@@ -5,6 +5,8 @@ from flask import Flask, Response, request, jsonify, send_from_directory
 from ..assistant import SalesAssistant
 from ..config import config
 from ..workflows import WORKFLOW_CATALOG
+from ..tools.crm import CRMTool
+from ..tools.gong import GongTool
 
 app = Flask(__name__, static_folder="web_static")
 
@@ -110,6 +112,57 @@ def get_workflows():
         for k, v in WORKFLOW_CATALOG.items()
     ]
     return jsonify({"workflows": workflows})
+
+
+@app.route("/api/data/pipeline", methods=["GET"])
+def get_pipeline_data():
+    """Return chart-ready pipeline and forecast data."""
+    crm = CRMTool()
+    pipeline = crm.get_pipeline()
+
+    # Aggregate by stage
+    stage_totals: dict[str, float] = {}
+    for opp in pipeline["opportunities"]:
+        stage = opp["stage"].split(" /")[0].split(" —")[0].strip()
+        stage_totals[stage] = stage_totals.get(stage, 0) + opp["amount"]
+
+    # Forecast breakdown
+    quota = pipeline["quota"]
+    closed = pipeline["closed_won_qtd"]
+    commit = pipeline["commit"]
+    best_case = pipeline["best_case"]
+
+    # Team performance from Gong
+    try:
+        gong = GongTool()
+        team = gong.get_team_performance()
+        reps = [
+            {"name": r["name"].split()[0], "win_rate": r["win_rate"], "pipeline": r["pipeline_created"]}
+            for r in team.get("reps", [])
+        ]
+    except Exception:
+        reps = []
+
+    return jsonify({
+        "pipeline_by_stage": [
+            {"stage": stage, "amount": round(amount)}
+            for stage, amount in stage_totals.items()
+        ],
+        "forecast": {
+            "quota": quota,
+            "closed_won": closed,
+            "commit": commit,
+            "best_case": best_case,
+            "attainment_pct": round(pipeline["quota_attainment_qtd"], 1),
+        },
+        "team": reps,
+        "summary": {
+            "total_pipeline": pipeline["total_pipeline"],
+            "weighted_pipeline": pipeline["weighted_pipeline"],
+            "days_left": pipeline["days_left_in_quarter"],
+            "coverage_ratio": pipeline["pipeline_coverage_ratio"],
+        },
+    })
 
 
 def run(host="127.0.0.1", port=5000, debug=False):
